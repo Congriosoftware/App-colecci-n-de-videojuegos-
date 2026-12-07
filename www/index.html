@@ -334,3 +334,36 @@ function openDB(cb){
     rq.onsuccess=function(){db=rq.result;cb()};
     rq.onerror=function(){cb()};
     rq.onblocked=function(){cb()};
+ }catch(e){cb()}
+}
+function loadPhotos(cb){
+  if(!db){cb();return}
+  try{
+    var rq=db.transaction('p','readonly').objectStore('p').openCursor();
+    rq.onsuccess=function(){var c=rq.result;if(c){photos[c.key]=c.value;c.continue()}else cb()};
+    rq.onerror=function(){cb()};
+  }catch(e){cb()}
+}
+function setPhoto(id,data){
+  if(data)photos[id]=data;else delete photos[id];
+  if(!db)return;
+  try{var st=db.transaction('p','readwrite').objectStore('p');if(data)st.put(data,id);else st.delete(id)}
+  catch(e){say('No se pudo guardar la foto.')}
+}
+function withPhotos(){return games.map(function(g){return Object.assign({},g,photos[g.id]?{photo:photos[g.id]}:{})})}
+
+load();render();
+openDB(function(){
+  loadPhotos(function(){
+    var moved=false;
+    games.forEach(function(g){if(g.photo){setPhoto(g.id,g.photo);if(db){delete g.photo;moved=true}}});
+    if(moved)save();
+    if(!db)say('Este navegador no permite guardar fotos de forma duradera: las fotos nuevas se perderán al cerrar.');
+    render();
+  });
+});
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+})();
+</script>
+</body>
+</html>
